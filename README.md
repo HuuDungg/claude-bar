@@ -34,11 +34,14 @@ swift build -c release
 .build/release/claude-bar
 ```
 
-To build, copy to `~/.local/bin` and start at login:
+To install as an app and start at login (builds `Claude Bar.app` into `/Applications`, or `~/Applications` if that is not writable, and registers a launch agent):
 
 ```bash
-./install.sh
+./install.sh             # install or update
+./install.sh --uninstall # remove
 ```
+
+Choosing Quit from the menu stops the app until the next login; it only restarts automatically if it crashes.
 
 Quick checks without a Touch Bar:
 
@@ -105,5 +108,5 @@ On first launch `~/.config/claude-bar/config.json` is created. Edit it and save;
 ```
 Sources/CTouchBar   Objective-C bridge to the private Touch Bar API
 Sources/ClaudeBar   Swift app: config, quota, usage, sessions, views, controller
-install.sh          build + install + launch-at-login
+install.sh          build + package as Claude Bar.app + launch-at-login
 ```
