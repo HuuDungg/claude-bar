@@ -151,45 +151,61 @@ if let i = CommandLine.arguments.firstIndex(of: "--icon"), i + 1 < CommandLine.a
 }
 
 if let i = CommandLine.arguments.firstIndex(of: "--preview"), i + 1 < CommandLine.arguments.count {
-    // Xuất ảnh các thành phần Touch Bar ra PNG để kiểm tra thiết kế (nhiều task giả).
-    let cfg = Config.load()
+    // Xuất ảnh mô phỏng Touch Bar bằng dữ liệu mẫu. Dùng cấu hình mặc định (không đọc file người dùng)
+    // để ảnh không lộ tag hay icon cá nhân.
+    let cfg = Config()
     let now = Date()
     func mk(_ n: String, _ s: String, _ st: TaskState, _ d: Int, _ t: Int, _ ago: Double) -> TaskInfo {
         TaskInfo(id: n, name: n, state: st, step: s, done: d, total: t, since: now.addingTimeInterval(-ago))
     }
-    let sample = [mk("Refactor billing module", "Editing invoice.py", .running, 3, 5, 754),
-                  mk("Fix flaky CI tests", "Running command", .running, 0, 0, 95),
-                  mk("Write release notes", "Done", .done, 4, 4, 70)]
-    var many = sample
-    for i in 0..<20 { many.append(mk("Task \(i)", "Reading file", .running, 0, 0, 30)) }
-    let g1 = GaugeView(cfg: cfg); g1.title = "5H"; g1.fraction = 0.45; g1.pace = 0.62; g1.detail = "2h41m left"
-    let g2 = GaugeView(cfg: cfg); g2.title = "7D"; g2.fraction = 0.93; g2.pace = 0.4; g2.detail = "resets Sat 4:00 AM"
-    let t1 = TasksView(cfg: cfg); t1.update(sample); t1.phase = 1.3
-    let t2 = TasksView(cfg: cfg); t2.update(many); t2.phase = 2.1
-    let t3 = TasksView(cfg: cfg); t3.update([])
-    let pv = PlanView(cfg: cfg); pv.label = "PRO"
-    let pv2 = PlanView(cfg: cfg); pv2.label = "MAX 20x"
-    let one = TasksView(cfg: cfg); one.update([sample[0]]); one.phase = 0.1
-    let one2 = TasksView(cfg: cfg); one2.update([sample[0]]); one2.phase = 0.3
-    let rows: [[NSView]] = [[pv, g1, g2, t1], [pv2, g1, g2, t2], [pv, g1, one, one2, t3]]
-    let img = NSImage(size: NSSize(width: 1280, height: 3 * 46 + 8))
+    let running = mk("Refactor billing module", "Editing invoice.py", .running, 3, 5, 754)
+    let second = mk("Fix flaky CI tests", "Running command", .running, 0, 0, 95)
+    let finished = mk("Write release notes", "Done", .done, 4, 4, 70)
+    var many = [running, second, finished]
+    for n in 0..<20 { many.append(mk("Task \(n)", "Reading file", .running, 0, 0, 30)) }
+
+    func gauge(_ t: String, _ f: Double, _ pace: Double, _ d: String) -> GaugeView {
+        let g = GaugeView(cfg: cfg); g.title = t; g.fraction = f; g.pace = pace; g.detail = d
+        return g
+    }
+    func tasks(_ list: [TaskInfo], phase: Double) -> TasksView {
+        let v = TasksView(cfg: cfg); v.update(list); v.phase = phase
+        return v
+    }
+    func plan(_ l: String) -> PlanView { let p = PlanView(cfg: cfg); p.label = l; p.phase = 0.7; return p }
+
+    let rows: [(left: [NSView], right: [NSView])] = [
+        ([gauge("5H", 0.58, 0.56, "2h12m left"), gauge("7D", 0.18, 0.43, "resets Sat 4:00 AM"), tasks([running, second, finished], phase: 0.1)],
+         [plan("PRO"), TagView(cfg: cfg)]),
+        ([gauge("5H", 0.34, 0.6, "2h00m left"), gauge("7D", 0.52, 0.42, "resets Sat 4:00 AM"), tasks(many, phase: 0.3)],
+         [plan("MAX 20x"), TagView(cfg: cfg)]),
+        ([gauge("5H", 0.91, 0.5, "2h30m left"), gauge("7D", 0.74, 0.4, "resets Sat 4:00 AM"), tasks([finished], phase: 0)],
+         [plan("PRO"), TagView(cfg: cfg)]),
+        ([gauge("5H", 0.0, 0.03, "No active session"), gauge("7D", 0.08, 0.43, "resets Sat 4:00 AM"), tasks([], phase: 0)],
+         [plan("PRO"), TagView(cfg: cfg)]),
+    ]
+    let W: CGFloat = 1109, rowH: CGFloat = 46
+    let img = NSImage(size: NSSize(width: W, height: CGFloat(rows.count) * rowH + 8))
     img.lockFocus()
-    NSColor.black.setFill(); NSRect(x: 0, y: 0, width: 1280, height: 200).fill()
-    for (r, row) in rows.enumerated() {
-        var x: CGFloat = 8
-        let y = CGFloat(rows.count - 1 - r) * 46 + 10
-        let bar = Icons.image(size: 22) { Icons.drawClose(in: $0, color: .white) }
-        bar.draw(in: NSRect(x: x, y: y + 4, width: 22, height: 22)); x += 36
-        for v in row {
-            let size = v.intrinsicContentSize
-            v.frame = NSRect(origin: .zero, size: size)
-            if let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
-                v.cacheDisplay(in: v.bounds, to: rep)
-                let im = NSImage(size: size); im.addRepresentation(rep)
-                im.draw(in: NSRect(x: x, y: y, width: size.width, height: size.height))
-            }
-            x += size.width + 8
+    NSColor.black.setFill(); NSRect(x: 0, y: 0, width: W, height: img.size.height).fill()
+    func place(_ v: NSView, x: CGFloat, y: CGFloat) -> CGFloat {
+        let size = v.intrinsicContentSize
+        v.frame = NSRect(origin: .zero, size: size)
+        if let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+            v.cacheDisplay(in: v.bounds, to: rep)
+            let im = NSImage(size: size); im.addRepresentation(rep)
+            im.draw(in: NSRect(x: x, y: y, width: size.width, height: size.height))
         }
+        return size.width
+    }
+    for (r, row) in rows.enumerated() {
+        let y = CGFloat(rows.count - 1 - r) * rowH + 10
+        var x: CGFloat = 8
+        Icons.image(size: 22) { Icons.drawClose(in: $0, color: .white) }.draw(in: NSRect(x: x, y: y + 4, width: 22, height: 22))
+        x += 36
+        for v in row.left { x += place(v, x: x, y: y) + 8 }
+        var rx = W - 8
+        for v in row.right.reversed() { rx -= v.intrinsicContentSize.width; _ = place(v, x: rx, y: y); rx -= 8 }
     }
     img.unlockFocus()
     if let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
