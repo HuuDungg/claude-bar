@@ -1,0 +1,4 @@
+.build/
+assets/
+.DS_Store
+*.old.json
