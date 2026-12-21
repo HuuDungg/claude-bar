@@ -116,6 +116,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     func tick() {
         tasksView?.tick()
         gauge5h?.detail = detail5h()
+        gauge5h?.pace = elapsed(until: quota?.fiveHourReset ?? snapshot.block?.end, window: 5 * 3600)
         gauge5h?.needsDisplay = true
     }
 
@@ -138,6 +139,12 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     }
 
     /// Ưu tiên % thật từ API; mất mạng/khoá thì rơi về ước tính từ transcript.
+    /// Phần trăm thời gian đã trôi qua của chu kỳ kết thúc lúc `end`.
+    private func elapsed(until end: Date?, window: TimeInterval) -> Double? {
+        guard let end else { return nil }
+        return min(1, max(0, 1 - end.timeIntervalSinceNow / window))
+    }
+
     private func fraction5h() -> Double {
         if let q = quota { return min(1, q.fiveHour / 100) }
         return min(1, (snapshot.block?.cost ?? 0) / cfg.limit5h)
@@ -158,9 +165,14 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
 
     private func render() {
         if let p = quota?.plan { planView?.label = p }
-        if let g = gauge5h { g.fraction = fraction5h(); g.detail = detail5h(); g.needsDisplay = true }
+if let g = gauge5h {
+            g.fraction = fraction5h(); g.detail = detail5h()
+            g.pace = elapsed(until: quota?.fiveHourReset ?? snapshot.block?.end, window: 5 * 3600)
+            g.needsDisplay = true
+        }
         if let g = gauge7d {
             g.fraction = fraction7d()
+            g.pace = elapsed(until: quota?.sevenDayReset, window: 7 * 86400)
             if let q = quota {
                 let f = DateFormatter()
                 f.dateFormat = "EEE h:mm a"

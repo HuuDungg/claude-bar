@@ -124,6 +124,17 @@ if CommandLine.arguments.contains("--dump") {
     exit(0)
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--app-icon"), i + 1 < CommandLine.arguments.count {
+    // Xuất bộ AppIcon.iconset (mỗi cỡ vẽ vector riêng cho sắc nét) để iconutil gộp thành .icns.
+    let dir = URL(fileURLWithPath: CommandLine.arguments[i + 1])
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    for (name, px) in [("16x16", 16), ("16x16@2x", 32), ("32x32", 32), ("32x32@2x", 64), ("128x128", 128),
+                       ("128x128@2x", 256), ("256x256", 256), ("256x256@2x", 512), ("512x512", 512), ("512x512@2x", 1024)] {
+        try? Icons.appIconPNG(px: px)?.write(to: dir.appendingPathComponent("icon_\(name).png"))
+    }
+    exit(0)
+}
+
 if let i = CommandLine.arguments.firstIndex(of: "--icon"), i + 1 < CommandLine.arguments.count {
     let big = Icons.image(size: 160) { Icons.drawBurst(in: $0.insetBy(dx: 8, dy: 8), color: .white, phase: 0, active: false, bold: true) }
     let small = Icons.image(size: 18) { Icons.drawBurst(in: $0.insetBy(dx: 0.5, dy: 0.5), color: .white, phase: 0, active: false, bold: true) }
@@ -151,8 +162,8 @@ if let i = CommandLine.arguments.firstIndex(of: "--preview"), i + 1 < CommandLin
                   mk("Write release notes", "Done", .done, 4, 4, 70)]
     var many = sample
     for i in 0..<20 { many.append(mk("Task \(i)", "Reading file", .running, 0, 0, 30)) }
-    let g1 = GaugeView(cfg: cfg); g1.title = "5H"; g1.fraction = 0.45; g1.detail = "2h41m left"
-    let g2 = GaugeView(cfg: cfg); g2.title = "7D"; g2.fraction = 0.93; g2.detail = "resets Sat 4:00 AM"
+    let g1 = GaugeView(cfg: cfg); g1.title = "5H"; g1.fraction = 0.45; g1.pace = 0.62; g1.detail = "2h41m left"
+    let g2 = GaugeView(cfg: cfg); g2.title = "7D"; g2.fraction = 0.93; g2.pace = 0.4; g2.detail = "resets Sat 4:00 AM"
     let t1 = TasksView(cfg: cfg); t1.update(sample); t1.phase = 1.3
     let t2 = TasksView(cfg: cfg); t2.update(many); t2.phase = 2.1
     let t3 = TasksView(cfg: cfg); t3.update([])

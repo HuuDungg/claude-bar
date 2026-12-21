@@ -18,6 +18,9 @@ final class GaugeView: NSView {
     var title = "5H"
     var detail = "--"
     var fraction = 0.0
+    /// Tỉ lệ thời gian đã trôi qua của chu kỳ (0...1). Vạch trắng đánh dấu "nhịp chuẩn":
+    /// thanh nằm trước vạch = đang dùng nhanh hơn nhịp, nằm sau vạch = còn dư.
+    var pace: Double?
     var cfg: Config
     var onTap: (() -> Void)?
 
@@ -33,7 +36,9 @@ final class GaugeView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let b = bounds
-        let shape = NSBezierPath(roundedRect: b, xRadius: cfg.cornerRadius, yRadius: cfg.cornerRadius)
+        // Thanh thấp hơn khung 30pt để vạch nhịp chuẩn có chỗ nhô lên/xuống.
+        let bar = NSRect(x: 0, y: 3, width: b.width, height: b.height - 6)
+        let shape = NSBezierPath(roundedRect: bar, xRadius: cfg.cornerRadius, yRadius: cfg.cornerRadius)
         cfg.background.setFill()
         shape.fill()
 
@@ -41,8 +46,15 @@ final class GaugeView: NSView {
         NSGraphicsContext.saveGraphicsState()
         shape.addClip()
         tint.withAlphaComponent(0.34).setFill()
-        NSRect(x: 0, y: 0, width: b.width * CGFloat(min(1, max(0, fraction))), height: b.height).fill()
+        NSRect(x: 0, y: bar.minY, width: b.width * CGFloat(min(1, max(0, fraction))), height: bar.height).fill()
         NSGraphicsContext.restoreGraphicsState()
+
+        if let p = pace {
+            let x = min(b.width - 2, max(1, b.width * CGFloat(p)))
+            let tick = NSRect(x: x - 1, y: 1, width: 2, height: b.height - 2)
+            NSColor.white.setFill()
+            NSBezierPath(roundedRect: tick, xRadius: 1, yRadius: 1).fill()
+        }
 
         let left = NSMutableAttributedString(
             string: title + "  ",

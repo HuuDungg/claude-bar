@@ -13,14 +13,15 @@ struct Quota {
 final class QuotaFetcher {
     private var last: Quota?
     private var lastTry = Date.distantPast
+    private var interval: TimeInterval = 60     // giãn ra khi bị giới hạn tần suất
     private(set) var lastError = ""
     private var plan = "PLAN"
 
     /// Gọi từ luồng nền. Tối đa 1 request/phút; lỗi thì giữ giá trị tốt gần nhất.
     func current(now: Date = Date()) -> Quota? {
-        if now.timeIntervalSince(lastTry) >= 60 {
+        if now.timeIntervalSince(lastTry) >= interval {
             lastTry = now
-            if let q = fetch() { last = q; lastError = "" }
+            if let q = fetch() { last = q; lastError = ""; interval = 60 }
         }
         return last
     }
@@ -67,7 +68,12 @@ final class QuotaFetcher {
         let sem = DispatchSemaphore(value: 0)
         URLSession.shared.dataTask(with: req) { d, resp, err in
             if let http = resp as? HTTPURLResponse, http.statusCode == 200 { body = d }
-            else { self.lastError = err?.localizedDescription ?? "HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 0)" }
+            else {
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                // Bị chặn (429) thì chờ 5 phút, lỗi khác thì 90 giây.
+                self.interval = code == 429 ? 300 : 90
+                self.lastError = err?.localizedDescription ?? "HTTP \(code)"
+            }
             sem.signal()
         }.resume()
         sem.wait()

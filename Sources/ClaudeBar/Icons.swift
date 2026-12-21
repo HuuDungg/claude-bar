@@ -164,4 +164,35 @@ enum Icons {
         img.isTemplate = template
         return img
     }
+
+    /// Icon app: ô vuông bo góc kiểu macOS, nền xám ấm, con Claude pixel màu cam ở giữa.
+    static func appIconPNG(px: Int) -> Data? {
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+
+        let s = CGFloat(px)
+        let inset = s * 0.098
+        let tile = NSRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
+        let path = NSBezierPath(roundedRect: tile, xRadius: tile.width * 0.225, yRadius: tile.width * 0.225)
+
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
+        shadow.shadowBlurRadius = s * 0.02
+        shadow.shadowOffset = NSSize(width: 0, height: -s * 0.012)
+        shadow.set()
+        NSColor(hex: "#2B2A28").setFill()
+        path.fill()
+        NSGraphicsContext.restoreGraphicsState()
+
+        NSGradient(starting: NSColor(hex: "#35332F"), ending: NSColor(hex: "#242321"))?.draw(in: path, angle: -90)
+
+        let box = tile.insetBy(dx: tile.width * 0.15, dy: tile.height * 0.15)
+        drawClawd(in: box, color: NSColor(hex: "#D97757"), eye: NSColor(hex: "#2B2A28"), phase: 0, active: false)
+        return rep.representation(using: .png, properties: [:])
+    }
 }
