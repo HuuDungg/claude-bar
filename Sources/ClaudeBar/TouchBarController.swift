@@ -65,6 +65,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
             case "5h", "7d":
                 let g = GaugeView(cfg: cfg)
                 g.title = s.uppercased()
+                g.flagsUnder = s == "7d"
                 g.onTap = { NSWorkspace.shared.open(URL(string: "https://claude.ai/settings/usage")!) }
                 item.view = g
                 if s == "5h" { gauge5h = g } else { gauge7d = g }
@@ -169,6 +170,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         if let p = plan { planView?.label = p }
 if let g = gauge5h {
             g.fraction = fraction5h(); g.detail = detail5h()
+            g.judged = quota != nil
             g.pace = elapsed(until: quota?.fiveHourReset ?? snapshot.block?.end, window: 5 * 3600)
             g.needsDisplay = true
         }

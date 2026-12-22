@@ -167,6 +167,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--preview"), i + 1 < CommandLin
 
     func gauge(_ t: String, _ f: Double, _ pace: Double, _ d: String) -> GaugeView {
         let g = GaugeView(cfg: cfg); g.title = t; g.fraction = f; g.pace = pace; g.detail = d
+        g.flagsUnder = t == "7D"
         return g
     }
     func tasks(_ list: [TaskInfo], phase: Double) -> TasksView {

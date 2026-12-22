@@ -10,6 +10,7 @@ A Touch Bar dashboard for Claude. It shows your **real plan usage** (5-hour sess
 
 - **Real quota, not a guess.** The 5H and 7D gauges show the same percentages as `claude.ai/settings/usage`, plus time left in the session and the weekly reset time.
 - **Pace marker.** A thin white tick on each gauge shows how far through the window you are in time. If the fill is ahead of the tick you are burning quota faster than the clock; behind it, you have room to spare.
+- **Pace badge.** Projected usage at reset (used share ÷ elapsed share): `FAST` (red) above 105%, `PACE` (green) otherwise, and on the 7-day gauge `UNDER` (yellow) below 75%. Hidden during the first 10% of a window.
 - **Plan badge.** Shows `PRO`, `MAX 5x`, `MAX 20x`, and so on, read from your Claude Code login.
 - **Task tracking** for Claude Desktop and Claude Code CLI sessions:
   - running tasks get an animated pixel mascot, finished ones get a check mark and "Done 2m ago"

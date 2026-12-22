@@ -21,7 +21,22 @@ final class GaugeView: NSView {
     /// Tỉ lệ thời gian đã trôi qua của chu kỳ (0...1). Vạch trắng đánh dấu "nhịp chuẩn":
     /// thanh nằm trước vạch = đang dùng nhanh hơn nhịp, nằm sau vạch = còn dư.
     var pace: Double?
+    /// false khi số liệu chỉ là ước tính: không chấm badge.
+    var judged = true
+    /// Chỉ chu kỳ 7 ngày mới tính "xài chưa hết" là kém hiệu quả.
+    var flagsUnder = false
     var cfg: Config
+
+    /// Dự báo lúc reset = % đã dùng / % thời gian đã trôi.
+    private var verdict: (label: String, color: NSColor)? {
+        if judged && fraction >= 1 { return ("FAST", cfg.danger) }
+        // Đầu chu kỳ (< 10%) dự báo nhảy lung tung nên chưa chấm.
+        guard judged, let p = pace, p >= 0.1 else { return nil }
+        let projected = fraction / p
+        if projected > 1.05 { return ("FAST", cfg.danger) }
+        if flagsUnder && projected < 0.75 { return ("UNDER", cfg.warn) }
+        return ("PACE", cfg.doneColor)
+    }
     var onTap: (() -> Void)?
 
     init(cfg: Config) {
@@ -68,7 +83,21 @@ final class GaugeView: NSView {
                          .foregroundColor: cfg.muted])
         let ls = left.size(), rs = right.size()
         left.draw(at: NSPoint(x: 10, y: (b.height - ls.height) / 2))
-        right.draw(at: NSPoint(x: b.width - rs.width - 10, y: (b.height - rs.height) / 2))
+        guard let badge = verdict else {
+            right.draw(at: NSPoint(x: b.width - rs.width - 10, y: (b.height - rs.height) / 2))
+            return
+        }
+        // Có badge: badge nằm góc trên phải, đếm ngược lùi xuống dưới.
+        right.draw(at: NSPoint(x: b.width - rs.width - 8, y: 3))
+        let tag = NSAttributedString(
+            string: badge.label,
+            attributes: [.font: NSFont.systemFont(ofSize: 8, weight: .heavy),
+                         .foregroundColor: NSColor.black.withAlphaComponent(0.85), .kern: 0.5])
+        let ts = tag.size()
+        let pill = NSRect(x: b.width - ts.width - 12, y: b.height - 12, width: ts.width + 10, height: 12)
+        badge.color.setFill()
+        NSBezierPath(roundedRect: pill, xRadius: 4, yRadius: 4).fill()
+        tag.draw(at: NSPoint(x: pill.minX + 5, y: pill.minY + (pill.height - ts.height) / 2))
     }
 }
 
