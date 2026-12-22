@@ -22,6 +22,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     private(set) var expanded = false
     private var snapshot = Snapshot()
     private var quota: Quota?
+    private var plan: String?
     private var tasks: [TaskInfo] = []
 
     init(cfg: Config) {
@@ -102,7 +103,8 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         render()
     }
 
-    func update(snapshot: Snapshot, quota: Quota?, tasks: [TaskInfo]) {
+    func update(snapshot: Snapshot, quota: Quota?, plan: String?, tasks: [TaskInfo]) {
+        if let plan { self.plan = plan }
         self.snapshot = snapshot
         self.quota = quota
         self.tasks = tasks
@@ -164,7 +166,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     }
 
     private func render() {
-        if let p = quota?.plan { planView?.label = p }
+        if let p = plan { planView?.label = p }
 if let g = gauge5h {
             g.fraction = fraction5h(); g.detail = detail5h()
             g.pace = elapsed(until: quota?.fiveHourReset ?? snapshot.block?.end, window: 5 * 3600)

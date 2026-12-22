@@ -76,10 +76,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             let snap = self.store.refresh(cfg: c)
             let quota = self.quotaFetcher.current()
+            let plan = self.quotaFetcher.plan
             let tasks = Sessions.visible(cfg: c)
             DispatchQueue.main.async {
                 self.busy = false
-                self.controller.update(snapshot: snap, quota: quota, tasks: tasks)
+                self.controller.update(snapshot: snap, quota: quota, plan: plan, tasks: tasks)
             }
         }
     }

@@ -15,18 +15,64 @@ final class QuotaFetcher {
     private var lastTry = Date.distantPast
     private var interval: TimeInterval = 60     // giãn ra khi bị giới hạn tần suất
     private(set) var lastError = ""
-    private var plan = "PLAN"
+    /// Tên gói đọc từ Keychain, có được cả khi chưa lấy được số usage.
+    private(set) var plan: String?
+    private var lastGood = Date.distantPast
+    private var lastCLIRefresh = Date.distantPast
 
     /// Gọi từ luồng nền. Tối đa 1 request/phút; lỗi thì giữ giá trị tốt gần nhất.
     func current(now: Date = Date()) -> Quota? {
         if now.timeIntervalSince(lastTry) >= interval {
             lastTry = now
-            if let q = fetch() { last = q; lastError = ""; interval = 60 }
+            if let q = fetch() { last = q; lastGood = now; lastError = ""; interval = 60 }
         }
+        // Số quá cũ (30 phút không cập nhật được) thì bỏ, để giao diện ghi rõ là ước tính.
+        if now.timeIntervalSince(lastGood) > 1800 { last = nil }
         return last
     }
 
+    /// Token Claude Code chỉ sống vài giờ và do CLI tự gia hạn. Ai chỉ dùng Claude Desktop thì token
+    /// trong Keychain sẽ hết hạn, nên nhờ CLI chạy `/usage` (không gọi model, không tốn hạn mức).
+    private func refreshViaCLI() {
+        guard Date().timeIntervalSince(lastCLIRefresh) >= 600 else { return }
+        lastCLIRefresh = Date()
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let dirs = ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/.claude/local"]
+        guard let exe = dirs.map({ $0 + "/claude" }).first(where: { FileManager.default.isExecutableFile(atPath: $0) })
+        else { return }
+
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: exe)
+        p.arguments = ["-p", "/usage", "--no-session-persistence", "--strict-mcp-config"]
+        p.currentDirectoryURL = FileManager.default.temporaryDirectory
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = (dirs + ["/usr/bin", "/bin"]).joined(separator: ":")   // launchd có PATH rất ngắn
+        p.environment = env
+        p.standardInput = FileHandle.nullDevice
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        let done = DispatchSemaphore(value: 0)
+        p.terminationHandler = { _ in done.signal() }
+        do { try p.run() } catch { return }
+        if done.wait(timeout: .now() + 60) == .timedOut { p.terminate() }
+    }
+
+    /// Token còn hạn; hết hạn thì thử gia hạn một lần qua CLI.
     private func token() -> String? {
+        guard var c = credentials() else { return nil }
+        if c.expires < Date().addingTimeInterval(60) {
+            refreshViaCLI()
+            guard let fresh = credentials() else { return nil }
+            c = fresh
+        }
+        if c.expires < Date() {
+            lastError = "login expired, run `claude` once"
+            return nil
+        }
+        return c.token
+    }
+
+    private func credentials() -> (token: String, expires: Date)? {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/security")
         p.arguments = ["find-generic-password", "-s", "Claude Code-credentials", "-w"]
@@ -44,10 +90,12 @@ final class QuotaFetcher {
         let o = (j["claudeAiOauth"] as? [String: Any]) ?? j
         let type = ((o["subscriptionType"] as? String) ?? "").lowercased()
         let tier = ((o["rateLimitTier"] as? String) ?? "").lowercased()
-        if type.isEmpty { plan = "PLAN" }
+        if type.isEmpty { plan = nil }
         else if type == "max" { plan = tier.contains("20x") ? "MAX 20x" : (tier.contains("5x") ? "MAX 5x" : "MAX") }
         else { plan = type.uppercased() }
-        return o["accessToken"] as? String
+        guard let t = o["accessToken"] as? String else { return nil }
+        let ms = (o["expiresAt"] as? NSNumber)?.doubleValue
+        return (t, ms.map { Date(timeIntervalSince1970: $0 / 1000) } ?? .distantFuture)
     }
 
     private func date(_ v: Any?) -> Date? {
@@ -84,6 +132,6 @@ final class QuotaFetcher {
             ((d["utilization_precise"] as? NSNumber) ?? (d["utilization"] as? NSNumber))?.doubleValue ?? 0
         }
         return Quota(fiveHour: pct(f), fiveHourReset: date(f["resets_at"]) ?? Date().addingTimeInterval(5 * 3600),
-                     sevenDay: pct(s), sevenDayReset: date(s["resets_at"]) ?? Date().addingTimeInterval(7 * 86400), plan: plan)
+                     sevenDay: pct(s), sevenDayReset: date(s["resets_at"]) ?? Date().addingTimeInterval(7 * 86400), plan: plan ?? "PLAN")
     }
 }
