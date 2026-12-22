@@ -10,8 +10,7 @@ A Touch Bar dashboard for Claude. It shows your **real plan usage** (5-hour sess
 
 - **Real quota, not a guess.** The 5H and 7D gauges show the same percentages as `claude.ai/settings/usage`, plus time left in the session and the weekly reset time.
 - **Pace marker.** A thin white tick on each gauge shows how far through the window you are in time. If the fill is ahead of the tick you are burning quota faster than the clock; behind it, you have room to spare.
-- **Pet (optional).** Put shimeji frames (`shime1.png`, `shime2.png`, …) in `~/.config/claude-bar/pet/` and a small pet appears on the bar: it walks or naps when idle, reads while a task runs, panics when a badge says `FAST`, celebrates a finished task, and reacts to taps. No artwork ships with this repo.
-- **Pace badge.** Projected usage at reset (used share ÷ elapsed share): `FAST` (red) above 105%, `PACE` (green) otherwise, and on the 7-day gauge `UNDER` (yellow) below 75%. Hidden during the first 10% of a window.
+- **Pace badge.** Projected usage at reset (used share ÷ elapsed share): `FAST` (red) above 105%, `PACE` (green) otherwise, and on the 7-day gauge `UNDER` (yellow) below 75%. Hidden during the first 10% of a window, and while only an estimate is available.
 - **Plan badge.** Shows `PRO`, `MAX 5x`, `MAX 20x`, and so on, read from your Claude Code login.
 - **Task tracking** for Claude Desktop and Claude Code CLI sessions:
   - running tasks get an animated pixel mascot, finished ones get a check mark and "Done 2m ago"
@@ -19,6 +18,7 @@ A Touch Bar dashboard for Claude. It shows your **real plan usage** (5-hour sess
   - scales to any number of tasks: one card rotates through them, with a `1/12` counter. Tap the card to jump to the next one.
 - **Always reachable.** A small control-strip button opens the full bar. Left-click the menu bar icon to show or hide it, right-click for the menu.
 - **Auto-show when idle.** After a few seconds without keyboard or mouse input the bar opens itself, and it reclaims the Touch Bar after the Mac wakes up.
+- **Pet (optional).** A small animated character that lives in the empty space of the bar. See [Pet](#pet).
 - **Fully themeable** through one JSON file that reloads live.
 
 ## Requirements
@@ -86,9 +86,24 @@ On first launch `~/.config/claude-bar/config.json` is created. Edit it and save;
 | `colors` | Claude palette | `background`, `text`, `muted`, `accent`, `done`, `ok`, `warn`, `danger` (hex) |
 | `limit5hUSD`, `limit7dUSD`, `pricingPerMTok` | | Only used for the offline fallback estimate (see below) |
 
+## Pet
+
+Put [shimeji](https://en.wikipedia.org/wiki/Shimeji_(software)) frames named `shime1.png`, `shime2.png`, … (square PNGs with transparency, facing left) in `~/.config/claude-bar/pet/`, then restart the app. No artwork ships with this repo, and the folder being empty simply means no pet. Check the terms of any character pack you download.
+
+| Situation | Frames used |
+| --- | --- |
+| Idle: strolls, sits, then naps with `Zzz`, staying around the middle | 1–3, 11, 20–21 |
+| A task is running: reads | 31–33 |
+| A badge says `FAST`: runs around in a panic | 7–8 |
+| A task just finished | 28–29 |
+| You tap it | 35, 37 |
+| You drag it (it stays put for 30 s, then walks back) | 5–6 |
+
+The pet takes exactly the free space between the task card and the items on the right.
+
 ## How it works
 
-- **Quota:** calls `https://api.anthropic.com/api/oauth/usage`, the endpoint behind the usage page, at most once a minute. If it is unreachable the gauges fall back to an estimate computed from local transcripts and are labelled `est.`
+- **Quota:** calls `https://api.anthropic.com/api/oauth/usage`, the endpoint behind the usage page, at most once a minute. An expired login is renewed by running `claude -p /usage`. The last good reading (percentages, reset times, plan name) is cached for 30 minutes so a restart does not lose it. If the endpoint is unreachable for longer the gauges fall back to an estimate computed from local transcripts and are labelled `est.`
 - **Tasks:** reads `~/.claude/sessions/*.json` for busy/idle state. Step and progress come from the tail of each session's transcript in `~/.claude/projects`.
 - **Touch Bar:** presents a system-modal Touch Bar through the private `DFRFoundation` framework, loaded at runtime. Nothing is injected into other apps.
 

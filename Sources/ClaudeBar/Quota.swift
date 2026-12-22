@@ -20,11 +20,36 @@ final class QuotaFetcher {
     private var lastGood = Date.distantPast
     private var lastCLIRefresh = Date.distantPast
 
+    /// Số thật gần nhất được lưu lại (chỉ %, giờ reset và tên gói, không có token) để khởi động lại app
+    /// không phải quay về số ước tính khi API đang chặn tần suất.
+    private static let cacheKey = "quotaCache"
+
+    init() {
+        guard let d = UserDefaults.standard.dictionary(forKey: Self.cacheKey),
+              let at = d["at"] as? Double, Date().timeIntervalSince1970 - at < 1800,
+              let h = d["fiveHour"] as? Double, let hr = d["fiveHourReset"] as? Double,
+              let w = d["sevenDay"] as? Double, let wr = d["sevenDayReset"] as? Double,
+              let name = d["plan"] as? String else { return }
+        last = Quota(fiveHour: h, fiveHourReset: Date(timeIntervalSince1970: hr),
+                     sevenDay: w, sevenDayReset: Date(timeIntervalSince1970: wr), plan: name)
+        plan = name
+        lastGood = Date(timeIntervalSince1970: at)
+        lastTry = lastGood
+    }
+
+    private func save(_ q: Quota, at: Date) {
+        UserDefaults.standard.set([
+            "at": at.timeIntervalSince1970, "plan": q.plan,
+            "fiveHour": q.fiveHour, "fiveHourReset": q.fiveHourReset.timeIntervalSince1970,
+            "sevenDay": q.sevenDay, "sevenDayReset": q.sevenDayReset.timeIntervalSince1970,
+        ], forKey: Self.cacheKey)
+    }
+
     /// Gọi từ luồng nền. Tối đa 1 request/phút; lỗi thì giữ giá trị tốt gần nhất.
     func current(now: Date = Date()) -> Quota? {
         if now.timeIntervalSince(lastTry) >= interval {
             lastTry = now
-            if let q = fetch() { last = q; lastGood = now; lastError = ""; interval = 60 }
+            if let q = fetch() { last = q; lastGood = now; lastError = ""; interval = 60; save(q, at: now) }
         }
         // Số quá cũ (30 phút không cập nhật được) thì bỏ, để giao diện ghi rõ là ước tính.
         if now.timeIntervalSince(lastGood) > 1800 { last = nil }
