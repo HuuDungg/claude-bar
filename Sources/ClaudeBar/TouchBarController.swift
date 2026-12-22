@@ -16,6 +16,8 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     private var tasksView: TasksView?
     private var planView: PlanView?
     private var tagView: TagView?
+    private let pet = PetView(folder: PetView.folder)
+    private var doneIDs: Set<String>?
     var onAnimate: ((Double, Bool) -> Void)?
     private let trayButton = NSButton()
     private var animTimer: Timer?
@@ -87,6 +89,12 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
             items[item.identifier] = item
             ids.append(item.identifier)
         }
+        if let pet {
+            let item = NSCustomTouchBarItem(identifier: .seg("pet"))
+            item.view = pet
+            items[item.identifier] = item
+            ids.insert(item.identifier, at: ids.firstIndex(of: .flexibleSpace) ?? ids.count)
+        }
         bar.delegate = self
         bar.defaultItemIdentifiers = ids
         render()
@@ -110,6 +118,9 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         self.quota = quota
         self.tasks = tasks
         tasksView?.update(tasks)
+        let done = Set(tasks.filter { $0.state == .done }.map(\.id))
+        if let doneIDs, !done.subtracting(doneIDs).isEmpty { pet?.celebrate() }
+        doneIDs = done
         render()
         updateTray(phase: CACurrentMediaTime())
         onAnimate?(CACurrentMediaTime(), tasks.contains { $0.state == .running })
@@ -128,6 +139,12 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         planView?.phase = phase
         planView?.needsDisplay = true      // hoa tia ở ô gói luôn chuyển động
         let running = tasks.contains { $0.state == .running }
+        if let pet, expanded {
+            pet.working = running
+            pet.panicking = gauge5h?.isFast == true || gauge7d?.isFast == true
+            pet.fill(upTo: [planView, tagView].compactMap { $0 })
+            pet.step(phase)
+        }
         guard running else { return }
         if let v = tasksView { v.phase = phase; v.needsDisplay = true }
         updateTray(phase: phase)

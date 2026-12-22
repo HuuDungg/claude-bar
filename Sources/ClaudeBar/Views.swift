@@ -27,6 +27,8 @@ final class GaugeView: NSView {
     var flagsUnder = false
     var cfg: Config
 
+    var isFast: Bool { verdict?.label == "FAST" }
+
     /// Dự báo lúc reset = % đã dùng / % thời gian đã trôi.
     private var verdict: (label: String, color: NSColor)? {
         if judged && fraction >= 1 { return ("FAST", cfg.danger) }
